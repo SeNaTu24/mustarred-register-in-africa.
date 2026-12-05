@@ -158,14 +158,18 @@ export function createDcmiHttpAdapter(apiBaseUrl: string): DcmiApiAdapter {
     return null;
   };
 
-  const saveLocalBackup = (draft: DcmiAssessmentDraft, pendingSync: boolean) => {
+  const saveLocalBackup = (
+    draft: DcmiAssessmentDraft,
+    pendingSync: boolean,
+    storageSource: DcmiAssessmentDraft['storageSource'] = 'local_browser'
+  ) => {
     try {
       window.localStorage.setItem(
         DCMI_LOCAL_DRAFT_KEY,
         JSON.stringify({
           ...draft,
           pendingSync,
-          storageSource: 'local_browser',
+          storageSource,
         })
       );
     } catch {
@@ -529,6 +533,11 @@ export function createDcmiHttpAdapter(apiBaseUrl: string): DcmiApiAdapter {
         }
 
         const draft = mapServerApplicationToDraft(json.data.application);
+        saveLocalBackup(
+          draft,
+          false,
+          draft.paymentStatus === 'successful' ? 'server' : 'local_browser'
+        );
         return {
           ok: true,
           status: 'ok',

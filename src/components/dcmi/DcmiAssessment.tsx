@@ -127,6 +127,8 @@ export const DcmiAssessment: React.FC = () => {
   const [syncStatus, setSyncStatus] = useState<DcmiSyncStatus>('idle');
   const [syncNonce, setSyncNonce] = useState<number>(0);
   const [restoredFromLocal, setRestoredFromLocal] = useState<boolean>(false);
+  const [isVerifyingPayment, setIsVerifyingPayment] = useState<boolean>(false);
+  const [paymentRecoveryRequired, setPaymentRecoveryRequired] = useState<boolean>(false);
   const [applicationReference, setApplicationReference] = useState<string | null>(null);
   const [submittedAt, setSubmittedAt] = useState<string | null>(null);
   const [isSubmittingFinal, setIsSubmittingFinal] = useState<boolean>(false);
@@ -214,31 +216,52 @@ export const DcmiAssessment: React.FC = () => {
     const ref = searchParams.get('reference');
     if (!ref) {
       setUrlReferenceNotice('');
+      setIsVerifyingPayment(false);
+      setPaymentRecoveryRequired(false);
       return;
     }
-    setPaymentReference(ref);
+
     let cancelled = false;
+    setIsVerifyingPayment(true);
+    setPaymentRecoveryRequired(false);
+
     getDcmiAdapter()
       .verifyPaymentByReference(ref)
       .then((res) => {
         if (cancelled) return;
+        setIsVerifyingPayment(false);
+
         if (res.ok && res.data?.draft) {
           applyDraftToState(res.data.draft);
           setRestoredFromLocal(false);
           if (res.data.paymentStatus === 'successful') {
             applyPayerPrefillToRegistration(res.data.draft.payerIdentity);
             setUrlReferenceNotice('');
+            setPaymentRecoveryRequired(false);
           } else {
+            setPaymentReference(ref);
+            setPaymentRecoveryRequired(false);
             setUrlReferenceNotice(
               `Payment status for reference "${ref}" is currently ${res.data.paymentStatus}. You can retry checkout below without re-entering your assessment.`
             );
           }
         } else if (!res.ok) {
+          setPaymentReference(ref);
+          setPaymentRecoveryRequired(res.status === 'unauthorized');
           setUrlReferenceNotice(
             `Payment reference "${ref}" detected in URL. ${res.message}`
           );
         }
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setIsVerifyingPayment(false);
+        setPaymentReference(ref);
+        setUrlReferenceNotice(
+          `Payment reference "${ref}" detected in URL, but verification could not be completed right now. Please try again or resume your application using email OTP.`
+        );
       });
+
     return () => {
       cancelled = true;
     };
@@ -499,6 +522,8 @@ export const DcmiAssessment: React.FC = () => {
     setPayerError('');
     setCheckoutNotice('');
     setUrlReferenceNotice('');
+    setIsVerifyingPayment(false);
+    setPaymentRecoveryRequired(false);
     setRegistrationData(INITIAL_DCMI_REGISTRATION_DATA);
     setRegistrationSection(1);
     setVersion(1);
@@ -535,6 +560,7 @@ export const DcmiAssessment: React.FC = () => {
   // Debounced auto-save for assessment progress and non-sensitive registration draft
   useEffect(() => {
     if (!hasHydratedRef.current) return;
+    if (isVerifyingPayment || paymentRecoveryRequired) return;
     if (skipNextAutosaveRef.current) {
       skipNextAutosaveRef.current = false;
       return;
@@ -638,6 +664,27 @@ export const DcmiAssessment: React.FC = () => {
           fadeIn ? 'opacity-100 transition-opacity duration-200 ease-out' : 'opacity-0'
         }`}
       >
+        {isVerifyingPayment && (
+          <div className="mb-6 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700">
+            Verifying your payment status with the server...
+          </div>
+        )}
+
+        {!isVerifyingPayment && urlReferenceNotice && currentStep !== 'payment' && (
+          <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>{urlReferenceNotice}</span>
+            {paymentRecoveryRequired && (
+              <button
+                type="button"
+                onClick={() => setIsResumeModalOpen(true)}
+                className="px-4 py-2 rounded-xl bg-brand-purple hover:bg-brand-purple-hover text-white text-xs font-semibold transition-colors shrink-0"
+              >
+                Resume via Email OTP →
+              </button>
+            )}
+          </div>
+        )}
+
         {restoredFromLocal && currentStep !== 'submitted' && (
           <div className="mb-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-3">
             <span>
@@ -1168,8 +1215,17 @@ export const DcmiAssessment: React.FC = () => {
             </div>
 
             {urlReferenceNotice && (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-                {urlReferenceNotice}
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <span>{urlReferenceNotice}</span>
+                {paymentRecoveryRequired && (
+                  <button
+                    type="button"
+                    onClick={() => setIsResumeModalOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-brand-purple hover:bg-brand-purple-hover text-white text-xs font-semibold transition-colors shrink-0"
+                  >
+                    Resume via Email OTP →
+                  </button>
+                )}
               </div>
             )}
 
@@ -1179,8 +1235,9 @@ export const DcmiAssessment: React.FC = () => {
               </div>
             )}
 
-            {/* Minimal Pre-Checkout Applicant Identity (prefills Section 1 after payment) */}
-            <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
+            {/* Minimal Pre-Checkout Applicant Identity (hidden while verifying or recovering a payment reference) */}
+            {!isVerifyingPayment && !paymentRecoveryRequired && (
+              <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
               <div className="space-y-1">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                   Applicant Details for Payment &amp; Recovery
@@ -1278,6 +1335,7 @@ export const DcmiAssessment: React.FC = () => {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Classification & Prominent Payment Amount */}
             <div className="p-6 sm:p-7 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
@@ -1604,6 +1662,8 @@ export const DcmiAssessment: React.FC = () => {
         onRestoreApplication={(draft) => {
           applyDraftToState(draft);
           setRestoredFromLocal(false);
+          setUrlReferenceNotice('');
+          setPaymentRecoveryRequired(false);
         }}
       />
     </div>
