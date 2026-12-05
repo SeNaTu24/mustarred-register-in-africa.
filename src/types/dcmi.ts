@@ -78,9 +78,131 @@ export type DcmiStep =
   | 'review'
   | 'submitted';
 
-export type DcmiPaymentStatus = 'unpaid' | 'simulated_confirmed';
+export type DcmiApplicationStatus =
+  | 'draft'
+  | 'ready_for_payment'
+  | 'registration_in_progress'
+  | 'submitted'
+  | 'under_review'
+  | 'requires_information'
+  | 'approved'
+  | 'rejected';
+
+export type DcmiPaymentStatus =
+  | 'not_started'
+  | 'pending'
+  | 'successful'
+  | 'failed'
+  | 'refunded'
+  | 'simulated_confirmed';
+
+export type DcmiSyncStatus = 'idle' | 'saving' | 'saved' | 'offline' | 'conflict';
+
+export interface DcmiPayerIdentity {
+  companyOrContactName: string;
+  businessEmail: string;
+}
+
+export type DcmiUploadedFileMeta = Omit<DcmiUploadedFile, 'file'>;
+
+export type DcmiSerializableRegistrationData = Omit<
+  DcmiRegistrationData,
+  'dpoCertificationFile' | 'dpoNin'
+> & {
+  dpoCertificationFileMeta: DcmiUploadedFileMeta | null;
+};
+
+export interface DcmiAssessmentDraft {
+  registrationId: string;
+  applicationReference?: string | null;
+  currentStep: DcmiStep;
+  answers: DcmiAnswers;
+  categoryCode: DcmiCategoryCode | null;
+  payerIdentity: DcmiPayerIdentity;
+  applicationStatus: DcmiApplicationStatus;
+  paymentStatus: DcmiPaymentStatus;
+  paymentReference: string | null;
+  version: number;
+  lastSavedAt: string | null;
+  submittedAt?: string | null;
+  currentSection: number;
+  registrationDraft: DcmiSerializableRegistrationData;
+  pendingSync: boolean;
+  storageSource: 'local_browser' | 'server';
+}
+
+export interface DcmiAdapterSaveResult {
+  ok: boolean;
+  version: number;
+  lastSavedAt: string;
+  conflict?: boolean;
+  serverVersion?: number;
+  serverLastSavedAt?: string | null;
+  storageSource: 'local_browser' | 'server';
+  pendingSync?: boolean;
+}
+
+export interface DcmiBackendResponse<T = undefined> {
+  ok: boolean;
+  status: 'ok' | 'backend_not_configured' | 'validation_error' | 'unauthorized';
+  message: string;
+  data?: T;
+}
+
+export interface DcmiApiAdapter {
+  saveAssessmentProgress: (
+    draft: DcmiAssessmentDraft,
+    expectedVersion: number,
+    rawDpoNin?: string
+  ) => Promise<DcmiAdapterSaveResult>;
+  loadLocalDraft: () => DcmiAssessmentDraft | null;
+  clearLocalDraft: () => void;
+  loadApplication: (
+    registrationId: string
+  ) => Promise<DcmiBackendResponse<DcmiAssessmentDraft>>;
+  uploadDpoCertificate: (payload: {
+    registrationId: string;
+    file: File;
+  }) => Promise<
+    DcmiBackendResponse<{ documentId: string; meta: DcmiUploadedFileMeta }>
+  >;
+  removeDpoCertificate: (payload: {
+    registrationId: string;
+    documentId: string;
+  }) => Promise<DcmiBackendResponse>;
+  initializePayment: (payload: {
+    registrationId: string;
+    categoryCode: DcmiCategoryCode;
+    payerIdentity: DcmiPayerIdentity;
+  }) => Promise<DcmiBackendResponse<{ checkoutUrl: string; reference: string }>>;
+  verifyPaymentByReference: (
+    reference: string
+  ) => Promise<
+    DcmiBackendResponse<{
+      paymentStatus: Exclude<DcmiPaymentStatus, 'simulated_confirmed'>;
+      registrationId: string;
+      draft?: DcmiAssessmentDraft;
+    }>
+  >;
+  requestResumeOtp: (email: string) => Promise<DcmiBackendResponse>;
+  verifyResumeOtp: (
+    email: string,
+    otp: string
+  ) => Promise<DcmiBackendResponse<DcmiAssessmentDraft>>;
+  submitFinalApplication: (payload: {
+    registrationId: string;
+    version: number;
+  }) => Promise<
+    DcmiBackendResponse<{
+      applicationReference: string;
+      applicationStatus: DcmiApplicationStatus;
+      submittedAt: string;
+    }>
+  >;
+}
 
 export interface DcmiUploadedFile {
+  documentId?: string;
   name: string;
   size: number;
   type: string;

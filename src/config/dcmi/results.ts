@@ -47,9 +47,9 @@ export const DCMI_GET_STARTED_CONFIG = {
 };
 
 export const DCMI_PAYMENT_AMOUNTS: Record<DcmiCategoryCode, string> = {
-  OHL: '₦300,000',
+  OHL: '₦500,000',
   EHL: '₦500,000',
-  UHL: '₦800,000',
+  UHL: '₦650,000',
 };
 
 export const DCMI_PAYMENT_CONFIG = {

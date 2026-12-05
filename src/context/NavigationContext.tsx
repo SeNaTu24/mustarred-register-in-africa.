@@ -3,7 +3,8 @@ import { AppRoute } from '../types';
 
 interface NavigationContextValue {
   currentRoute: AppRoute;
-  navigate: (route: AppRoute) => void;
+  searchParams: URLSearchParams;
+  navigate: (route: AppRoute, options?: { preserveSearch?: boolean }) => void;
 }
 
 const NavigationContext = createContext<NavigationContextValue | undefined>(undefined);
@@ -50,10 +51,14 @@ function getRouteFromLocation(): AppRoute {
 
 export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentRoute, setCurrentRoute] = useState<AppRoute>(getRouteFromLocation);
+  const [searchParams, setSearchParams] = useState<URLSearchParams>(
+    () => new URLSearchParams(window.location.search)
+  );
 
   useEffect(() => {
     const handleLocationChange = () => {
       setCurrentRoute(getRouteFromLocation());
+      setSearchParams(new URLSearchParams(window.location.search));
     };
 
     window.addEventListener('popstate', handleLocationChange);
@@ -65,19 +70,22 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     };
   }, []);
 
-  const navigate = (route: AppRoute) => {
+  const navigate = (route: AppRoute, options?: { preserveSearch?: boolean }) => {
+    const nextSearch = options?.preserveSearch ? window.location.search : '';
+    const targetUrl = `${route}${nextSearch}`;
     setCurrentRoute(route);
-    if (window.location.pathname !== route) {
-      window.history.pushState(null, '', route);
+    setSearchParams(new URLSearchParams(nextSearch));
+    if (window.location.pathname !== route || window.location.search !== nextSearch) {
+      window.history.pushState(null, '', targetUrl);
     }
     if (window.location.hash) {
-      window.history.replaceState(null, '', route);
+      window.history.replaceState(null, '', targetUrl);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <NavigationContext.Provider value={{ currentRoute, navigate }}>
+    <NavigationContext.Provider value={{ currentRoute, searchParams, navigate }}>
       {children}
     </NavigationContext.Provider>
   );

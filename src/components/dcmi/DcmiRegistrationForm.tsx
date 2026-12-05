@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { DcmiRegistrationData } from '../../types/dcmi';
+import { DcmiPaymentStatus, DcmiRegistrationData, DcmiSyncStatus } from '../../types/dcmi';
+import { getDcmiAdapter, isBackendConfigured } from '../../services/dcmiAdapter';
 import {
   DCMI_ADDITIONAL_INFO_OPTION,
   DCMI_CUSTOMER_TYPE_OPTIONS,
@@ -28,6 +29,11 @@ interface DcmiRegistrationFormProps {
   onContinueToReview: () => void;
   classificationLabel: string;
   paymentAmount: string;
+  registrationId?: string;
+  paymentStatus?: DcmiPaymentStatus;
+  syncStatus?: DcmiSyncStatus;
+  lastSavedAt?: string | null;
+  onReloadLatestDraft?: () => void;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -52,6 +58,11 @@ export const DcmiRegistrationForm: React.FC<DcmiRegistrationFormProps> = ({
   onContinueToReview,
   classificationLabel,
   paymentAmount,
+  registrationId,
+  paymentStatus = 'simulated_confirmed',
+  syncStatus = 'idle',
+  lastSavedAt = null,
+  onReloadLatestDraft,
 }) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [uploadError, setUploadError] = useState('');
@@ -130,7 +141,7 @@ export const DcmiRegistrationForm: React.FC<DcmiRegistrationFormProps> = ({
     });
   };
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setUploadError('');
     const file = e.target.files?.[0];
     if (!file) return;
@@ -154,6 +165,25 @@ export const DcmiRegistrationForm: React.FC<DcmiRegistrationFormProps> = ({
       return;
     }
 
+    if (isBackendConfigured() && registrationId) {
+      const uploadRes = await getDcmiAdapter().uploadDpoCertificate({
+        registrationId,
+        file,
+      });
+      if (!uploadRes.ok || !uploadRes.data) {
+        setUploadError(uploadRes.message || 'Failed to upload certificate.');
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        return;
+      }
+      updateField('dpoCertificationFile', {
+        documentId: uploadRes.data.documentId,
+        name: uploadRes.data.meta.name,
+        size: uploadRes.data.meta.size,
+        type: uploadRes.data.meta.type,
+      });
+      return;
+    }
+
     updateField('dpoCertificationFile', {
       name: file.name,
       size: file.size,
@@ -162,8 +192,19 @@ export const DcmiRegistrationForm: React.FC<DcmiRegistrationFormProps> = ({
     });
   };
 
-  const handleRemoveFile = () => {
+  const handleRemoveFile = async () => {
     setUploadError('');
+    const docId = data.dpoCertificationFile?.documentId;
+    if (isBackendConfigured() && registrationId && docId) {
+      const res = await getDcmiAdapter().removeDpoCertificate({
+        registrationId,
+        documentId: docId,
+      });
+      if (!res.ok) {
+        setUploadError(res.message || 'Failed to remove certificate.');
+        return;
+      }
+    }
     updateField('dpoCertificationFile', null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -294,20 +335,36 @@ export const DcmiRegistrationForm: React.FC<DcmiRegistrationFormProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Simulated Payment Banner & In-Memory Notice */}
-      <div className="p-4 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
-            DEMO MODE — NO REAL PAYMENT · Status: simulated_confirmed
-          </span>
-          <span className="text-xs font-semibold text-amber-900">
-            {classificationLabel} · {paymentAmount}
-          </span>
+      {/* Payment & Security Notice Banner */}
+      {paymentStatus === 'successful' ? (
+        <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-950 space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-900">
+              Verified Payment · Registration Unlocked
+            </span>
+            <span className="text-xs font-semibold text-emerald-900">
+              {classificationLabel} · {paymentAmount}
+            </span>
+          </div>
+          <p className="text-xs text-emerald-900 leading-relaxed">
+            Your progress is automatically saved to the server. Your DPO NIN is encrypted on submission and never stored in browser localStorage.
+          </p>
         </div>
-        <p className="text-xs text-amber-900 leading-relaxed">
-          {DCMI_IN_MEMORY_NOTICE}
-        </p>
-      </div>
+      ) : (
+        <div className="p-4 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-950 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+              DEMO MODE — NO REAL PAYMENT · Status: simulated_confirmed
+            </span>
+            <span className="text-xs font-semibold text-amber-900">
+              {classificationLabel} · {paymentAmount}
+            </span>
+          </div>
+          <p className="text-xs text-amber-900 leading-relaxed">
+            {DCMI_IN_MEMORY_NOTICE}
+          </p>
+        </div>
+      )}
 
       {/* Section Progress Header */}
       <div className="space-y-3">
@@ -315,7 +372,52 @@ export const DcmiRegistrationForm: React.FC<DcmiRegistrationFormProps> = ({
           <span className="text-xs font-bold uppercase tracking-wider text-brand-purple">
             Section {activeSection} of 5 — {currentSectionMeta.title}
           </span>
+
+          {syncStatus !== 'idle' && (
+            <span
+              data-testid="dcmi-sync-indicator"
+              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full border ${
+                syncStatus === 'saving'
+                  ? 'bg-slate-100 text-slate-700 border-slate-200'
+                  : syncStatus === 'saved'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : syncStatus === 'offline'
+                  ? 'bg-amber-50 text-amber-900 border-amber-200'
+                  : 'bg-red-50 text-red-700 border-red-200'
+              }`}
+            >
+              {syncStatus === 'saving' && 'Saving...'}
+              {syncStatus === 'saved' &&
+                `Saved locally${
+                  lastSavedAt
+                    ? ` · ${new Date(lastSavedAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}`
+                    : ''
+                }`}
+              {syncStatus === 'offline' && 'Offline — changes retained locally'}
+              {syncStatus === 'conflict' && 'Sync conflict detected'}
+            </span>
+          )}
         </div>
+
+        {syncStatus === 'conflict' && (
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>
+              A newer version of this draft was saved in another session. Reload the newer draft to avoid overwriting changes.
+            </span>
+            {onReloadLatestDraft && (
+              <button
+                type="button"
+                onClick={onReloadLatestDraft}
+                className="px-3.5 py-1.5 rounded-lg bg-white border border-red-300 text-red-800 font-semibold hover:bg-red-100 transition-colors shrink-0"
+              >
+                Load Newer Version
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-5 gap-1.5">
           {DCMI_REGISTRATION_SECTIONS.map((sec) => {

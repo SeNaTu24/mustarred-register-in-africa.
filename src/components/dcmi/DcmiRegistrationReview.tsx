@@ -14,6 +14,8 @@ interface DcmiRegistrationReviewProps {
   onEditSection: (section: number) => void;
   onBackToForm: () => void;
   onSubmitDemo: () => void;
+  isSubmitting?: boolean;
+  submitError?: string;
 }
 
 interface ReviewItemProps {
@@ -40,7 +42,10 @@ export const DcmiRegistrationReview: React.FC<DcmiRegistrationReviewProps> = ({
   onEditSection,
   onBackToForm,
   onSubmitDemo,
+  isSubmitting = false,
+  submitError = '',
 }) => {
+  const isVerifiedProduction = paymentStatus === 'successful';
   return (
     <div className="space-y-6">
       <div className="space-y-1.5">
@@ -75,10 +80,16 @@ export const DcmiRegistrationReview: React.FC<DcmiRegistrationReviewProps> = ({
         </div>
         <div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-            Payment Status (Demo)
+            {isVerifiedProduction ? 'Payment Status' : 'Payment Status (Demo)'}
           </span>
-          <span className="inline-block text-xs font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-0.5 rounded-full mt-1">
-            {paymentStatus} (Simulated)
+          <span
+            className={`inline-block text-xs font-bold px-2.5 py-0.5 rounded-full mt-1 border ${
+              isVerifiedProduction
+                ? 'text-emerald-900 bg-emerald-100 border-emerald-300'
+                : 'text-amber-900 bg-amber-100 border-amber-300'
+            }`}
+          >
+            {isVerifiedProduction ? 'successful (Verified)' : `${paymentStatus} (Simulated)`}
           </span>
         </div>
       </div>
@@ -234,17 +245,30 @@ export const DcmiRegistrationReview: React.FC<DcmiRegistrationReviewProps> = ({
         />
       </div>
 
-      {/* Demo Submission Notice */}
-      <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-        <strong>Demo Submission Notice:</strong> Submitting here completes the workflow in preview mode only. No data or documents will be transmitted to Mustarred or the NDPC.
-      </div>
+      {submitError && (
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed">
+          {submitError}
+        </div>
+      )}
+
+      {/* Submission Notice */}
+      {isVerifiedProduction ? (
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+          By clicking <strong>Submit DCMI Registration</strong>, your verified application and supporting details will be recorded for Mustarred&apos;s NDPC filing process.
+        </div>
+      ) : (
+        <div className="p-4 rounded-xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+          <strong>Demo Submission Notice:</strong> Submitting here completes the workflow in preview mode only. No data or documents will be transmitted to Mustarred or the NDPC.
+        </div>
+      )}
 
       {/* Navigation */}
       <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={onBackToForm}
-          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-brand-dark hover:bg-slate-100 transition-colors"
+          disabled={isSubmitting}
+          className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:text-brand-dark hover:bg-slate-100 transition-colors disabled:opacity-50"
         >
           ← Back to Form
         </button>
@@ -252,9 +276,14 @@ export const DcmiRegistrationReview: React.FC<DcmiRegistrationReviewProps> = ({
         <button
           type="button"
           onClick={onSubmitDemo}
-          className="px-6 py-3 rounded-xl bg-brand-purple hover:bg-brand-purple-hover text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
+          disabled={isSubmitting}
+          className="px-6 py-3 rounded-xl bg-brand-purple hover:bg-brand-purple-hover disabled:opacity-60 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors"
         >
-          Submit Demo Registration →
+          {isSubmitting
+            ? 'Submitting...'
+            : isVerifiedProduction
+            ? 'Submit DCMI Registration →'
+            : 'Submit Demo Registration →'}
         </button>
       </div>
     </div>
