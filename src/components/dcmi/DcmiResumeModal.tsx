@@ -18,6 +18,7 @@ export const DcmiResumeModal: React.FC<DcmiResumeModalProps> = ({
 }) => {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
+  const [applicationReference, setApplicationReference] = useState('');
   const [step, setStep] = useState<'email' | 'otp'>('email');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -69,7 +70,12 @@ export const DcmiResumeModal: React.FC<DcmiResumeModalProps> = ({
 
     setIsSubmitting(true);
     try {
-      const response = await getDcmiAdapter().verifyResumeOtp(trimmedEmail, trimmedOtp);
+      const trimmedRef = applicationReference.trim().toUpperCase();
+      const response = await getDcmiAdapter().verifyResumeOtp(
+        trimmedEmail,
+        trimmedOtp,
+        trimmedRef || undefined
+      );
       if (response.ok && response.data) {
         onRestoreApplication(response.data);
         onClose();
@@ -84,6 +90,7 @@ export const DcmiResumeModal: React.FC<DcmiResumeModalProps> = ({
   const handleReset = () => {
     setEmail('');
     setOtp('');
+    setApplicationReference('');
     setStep('email');
     setError('');
     setStatusMessage('');
@@ -196,6 +203,29 @@ export const DcmiResumeModal: React.FC<DcmiResumeModalProps> = ({
                 placeholder="000000"
                 className="w-full px-3.5 py-2.5 text-sm font-mono tracking-widest rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-purple/25 focus:border-brand-purple"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="resume-reference"
+                className="block text-xs font-semibold text-slate-700"
+              >
+                Application Reference <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <input
+                id="resume-reference"
+                type="text"
+                value={applicationReference}
+                onChange={(e) => {
+                  setApplicationReference(e.target.value.toUpperCase());
+                  setError('');
+                }}
+                placeholder="e.g. DCMI-20261205-54BD6E"
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono rounded-xl border border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-purple/25 focus:border-brand-purple"
+              />
+              <p className="text-[11px] text-slate-500">
+                Leave blank if you only have one application. Enter a specific reference if you have multiple applications under this email.
+              </p>
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-1">

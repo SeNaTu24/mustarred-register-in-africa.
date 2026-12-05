@@ -588,13 +588,19 @@ export function createDcmiHttpAdapter(apiBaseUrl: string): DcmiApiAdapter {
 
     async verifyResumeOtp(
       email: string,
-      otp: string
+      otp: string,
+      applicationReference?: string
     ): Promise<DcmiBackendResponse<DcmiAssessmentDraft>> {
+      const trimmedRef = applicationReference?.trim();
       try {
         const res = await fetch(`${baseUrl}/applications/resume/verify-otp`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, otp }),
+          body: JSON.stringify({
+            email,
+            otp,
+            ...(trimmedRef ? { applicationReference: trimmedRef } : {}),
+          }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json?.ok || !json?.data?.application || !json?.data?.applicantToken) {

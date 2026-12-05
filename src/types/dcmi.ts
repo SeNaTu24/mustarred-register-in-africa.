@@ -187,7 +187,8 @@ export interface DcmiApiAdapter {
   requestResumeOtp: (email: string) => Promise<DcmiBackendResponse>;
   verifyResumeOtp: (
     email: string,
-    otp: string
+    otp: string,
+    applicationReference?: string
   ) => Promise<DcmiBackendResponse<DcmiAssessmentDraft>>;
   submitFinalApplication: (payload: {
     registrationId: string;

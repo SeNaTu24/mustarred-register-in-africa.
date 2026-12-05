@@ -692,13 +692,24 @@ export const DcmiAssessment: React.FC = () => {
                 ? 'Previous registration progress was restored from this browser. It has not yet been synchronized with the server. Please save your progress before continuing.'
                 : 'Previous registration progress was restored from this browser.'}
             </span>
-            <button
-              type="button"
-              onClick={handleRestart}
-              className="font-semibold text-brand-purple hover:underline shrink-0"
-            >
-              Discard restored progress &amp; start a new application
-            </button>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              {!paymentRecoveryRequired && (
+                <button
+                  type="button"
+                  onClick={() => setIsResumeModalOpen(true)}
+                  className="font-semibold text-brand-purple hover:underline"
+                >
+                  Resume via Email OTP
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleRestart}
+                className="font-semibold text-slate-600 hover:text-brand-purple hover:underline"
+              >
+                Discard restored progress &amp; start a new application
+              </button>
+            </div>
           </div>
         )}
         {/* INTRO PAGE */}
@@ -1334,6 +1345,18 @@ export const DcmiAssessment: React.FC = () => {
                   Proceed to KoraPay Checkout
                 </button>
               </div>
+              <div className="pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500">
+                  Already paid for an existing application?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsResumeModalOpen(true)}
+                  className="text-xs font-semibold text-brand-purple hover:underline"
+                >
+                  Resume via Email OTP →
+                </button>
+              </div>
             </div>
             )}
 
@@ -1661,6 +1684,9 @@ export const DcmiAssessment: React.FC = () => {
         onClose={() => setIsResumeModalOpen(false)}
         onRestoreApplication={(draft) => {
           applyDraftToState(draft);
+          if (draft.paymentStatus === 'successful') {
+            applyPayerPrefillToRegistration(draft.payerIdentity);
+          }
           setRestoredFromLocal(false);
           setUrlReferenceNotice('');
           setPaymentRecoveryRequired(false);

@@ -237,7 +237,8 @@ export const dcmiLocalAdapter: DcmiApiAdapter = {
 
   async verifyResumeOtp(
     _email: string,
-    _otp: string
+    _otp: string,
+    _applicationReference?: string
   ): Promise<DcmiBackendResponse<DcmiAssessmentDraft>> {
     return {
       ok: false,
