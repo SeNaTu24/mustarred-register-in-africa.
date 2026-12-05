@@ -1265,14 +1265,14 @@ export const DcmiAssessment: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <span className="text-[11px] text-slate-500">
-                  Live KoraPay checkout will redirect once backend integration is active.
+                  You will be redirected to KoraPay to complete your payment.
                 </span>
                 <button
                   type="button"
                   onClick={handleInitializeLivePayment}
                   className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors"
                 >
-                  Proceed to KoraPay Checkout (Preview)
+                  Proceed to KoraPay Checkout
                 </button>
               </div>
             </div>
