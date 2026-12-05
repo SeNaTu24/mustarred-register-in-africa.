@@ -451,7 +451,9 @@ test.describe('Mustarred DCMI Registration Workflow', () => {
     await page.reload();
 
     await expect(
-      page.getByText('Restored locally retained browser progress (not yet saved to a server).')
+      page.getByText(
+        'Previous registration progress was restored from this browser. It has not yet been synchronized with the server. Please save your progress before continuing.'
+      )
     ).toBeVisible();
     await expect(page.getByText('EHL — Extra High Level')).toBeVisible();
 
@@ -687,12 +689,12 @@ test.describe('Mustarred DCMI Registration Workflow', () => {
     });
     expect(versionAfterReload).toBe(bumpedVersion);
 
-    // Reload page and verify Clear local data & start fresh clears localStorage
+    // Reload page and verify Discard restored progress & start a new application clears localStorage
     await page.reload();
     await expect(
-      page.getByRole('button', { name: /Clear local data & start fresh/i })
+      page.getByRole('button', { name: /Discard restored progress & start a new application/i })
     ).toBeVisible();
-    await page.getByRole('button', { name: /Clear local data & start fresh/i }).click();
+    await page.getByRole('button', { name: /Discard restored progress & start a new application/i }).click();
     const clearedDraft = await page.evaluate(() =>
       window.localStorage.getItem('mustarred_dcmi_local_draft_v1')
     );

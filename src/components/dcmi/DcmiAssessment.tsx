@@ -641,14 +641,16 @@ export const DcmiAssessment: React.FC = () => {
         {restoredFromLocal && currentStep !== 'submitted' && (
           <div className="mb-6 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-3">
             <span>
-              Restored locally retained browser progress (not yet saved to a server).
+              {!isBackendConfigured() || syncStatus === 'offline'
+                ? 'Previous registration progress was restored from this browser. It has not yet been synchronized with the server. Please save your progress before continuing.'
+                : 'Previous registration progress was restored from this browser.'}
             </span>
             <button
               type="button"
               onClick={handleRestart}
               className="font-semibold text-brand-purple hover:underline shrink-0"
             >
-              Clear local data &amp; start fresh
+              Discard restored progress &amp; start a new application
             </button>
           </div>
         )}
